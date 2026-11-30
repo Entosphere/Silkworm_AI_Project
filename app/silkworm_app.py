@@ -7,13 +7,16 @@ from PIL import Image
 from pathlib import Path
 from uuid import uuid4
 
-st.set_page_config(page_title="Silkworm AI", page_icon="🐛", layout="centered")
+st.set_page_config(
+    page_title="Silkworm AI",
+    page_icon="🐛",
+    layout="centered"
+)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 MODEL_DIR = BASE_DIR / "models"
 OUTPUT_DIR = BASE_DIR / "data_output"
 
-DETECTOR_PATH = MODEL_DIR / "mobilenetv3_silkworm_detector.pth"
 HEALTH_PATH = MODEL_DIR / "mobilenetv3_silkworm_baseline.pth"
 DISEASE_PATH = MODEL_DIR / "mobilenetv3_model3_disease.pth"
 
@@ -24,7 +27,6 @@ FOLDERS = {
     "healthy": OUTPUT_DIR / "Healthy",
     "unhealthy_non_fungal": OUTPUT_DIR / "Unhealthy_Non_Fungal",
     "fungal": OUTPUT_DIR / "Fungal",
-    "not_silkworm": OUTPUT_DIR / "Not_A_Silkworm",
     "grasserie": OUTPUT_DIR / "Grasserie",
     "pebrine": OUTPUT_DIR / "Pebrine",
     "flacherie": OUTPUT_DIR / "Flacherie",
@@ -50,30 +52,29 @@ def build_transform(size):
 def build_model(classes):
     model = models.mobilenet_v3_small(weights=None)
     model.classifier[3] = nn.Linear(
-        model.classifier[3].in_features, len(classes)
+        model.classifier[3].in_features,
+        len(classes)
     )
     return model
 
 
 @st.cache_resource
 def load_models():
-    detector_ckpt = torch.load(
-        DETECTOR_PATH, map_location=DEVICE, weights_only=True
-    )
+
     health_ckpt = torch.load(
-        HEALTH_PATH, map_location=DEVICE, weights_only=True
-    )
-    disease_ckpt = torch.load(
-        DISEASE_PATH, map_location=DEVICE, weights_only=True
+        HEALTH_PATH,
+        map_location=DEVICE,
+        weights_only=True
     )
 
-    detector_classes = detector_ckpt["classes"]
+    disease_ckpt = torch.load(
+        DISEASE_PATH,
+        map_location=DEVICE,
+        weights_only=True
+    )
+
     health_classes = health_ckpt["classes"]
     disease_classes = disease_ckpt["class_names"]
-
-    detector = build_model(detector_classes)
-    detector.load_state_dict(detector_ckpt["model_state_dict"])
-    detector.eval()
 
     health = build_model(health_classes)
     health.load_state_dict(health_ckpt["model_state_dict"])
@@ -84,13 +85,17 @@ def load_models():
     disease.eval()
 
     return (
-        detector, detector_classes, detector_ckpt["image_size"],
-        health, health_classes, health_ckpt["image_size"],
-        disease, disease_classes, disease_ckpt["image_size"]
+        health,
+        health_classes,
+        health_ckpt["image_size"],
+        disease,
+        disease_classes,
+        disease_ckpt["image_size"]
     )
 
 
 def predict(image, model, classes, image_size):
+
     tensor = build_transform(image_size)(
         image.convert("RGB")
     ).unsqueeze(0)
@@ -108,6 +113,7 @@ def predict(image, model, classes, image_size):
 
 
 def save_image(image_bytes, original_name, folder):
+
     extension = Path(original_name).suffix.lower()
 
     if extension not in [".jpg", ".jpeg", ".png"]:
@@ -120,6 +126,7 @@ def save_image(image_bytes, original_name, folder):
 
 
 def show_probabilities(classes, probabilities):
+
     for name, probability in zip(classes, probabilities):
         st.write(name.replace("_", " ").title())
         st.progress(float(probability))
@@ -127,20 +134,27 @@ def show_probabilities(classes, probabilities):
 
 
 st.title("🐛 Silkworm AI")
-st.subheader("AI-Based Silkworm Detection and Disease Screening")
+st.subheader("AI-Based Silkworm Health and Disease Screening")
 
 st.info(
-    "Three-stage experimental pipeline: "
-    "silkworm detection, health screening, and classification "
-    "of three trained disease categories."
+    "This application is specifically designed for silkworm images. "
+    "Upload only silkworm photographs. Results from other organisms, "
+    "objects or unrelated images are invalid and must not be relied upon."
+)
+
+st.warning(
+    "AI predictions are preliminary. Always verify results with a "
+    "qualified sericulture expert before making treatment or "
+    "management decisions."
 )
 
 uploaded = st.file_uploader(
-    "Upload an image",
+    "Upload a silkworm image",
     type=["jpg", "jpeg", "png"]
 )
 
 if uploaded is not None:
+
     image_bytes = uploaded.getvalue()
     image = Image.open(uploaded).convert("RGB")
 
@@ -158,6 +172,7 @@ if uploaded is not None:
     )
 
     if st.button("Save manually verified fungal image"):
+
         if manual_fungal:
             save_image(
                 image_bytes,
@@ -165,158 +180,142 @@ if uploaded is not None:
                 FOLDERS["fungal"]
             )
             st.success("Image saved in Fungal.")
+
         else:
             st.warning("Confirm manual verification first.")
 
     st.divider()
 
     if st.button("Analyse Image", type="primary"):
+
         try:
             with st.spinner("Loading models and analysing image..."):
 
                 (
-                    detector, detector_classes, detector_size,
-                    health, health_classes, health_size,
-                    disease, disease_classes, disease_size
+                    health,
+                    health_classes,
+                    health_size,
+                    disease,
+                    disease_classes,
+                    disease_size
                 ) = load_models()
 
                 st.header("Analysis Results")
 
-                # STAGE 1: SILKWORM DETECTION
-                st.write("### Stage 1 — Silkworm Detection")
+                # MODEL 2: HEALTH SCREENING
 
-                det_class, det_conf, _ = predict(
+                st.write("### Model 2 — Health Screening")
+
+                health_class, health_conf, health_probs = predict(
                     image,
-                    detector,
-                    detector_classes,
-                    detector_size
+                    health,
+                    health_classes,
+                    health_size
                 )
 
-                st.metric("Detection confidence", f"{det_conf:.2f}%")
+                st.metric(
+                    "Health screening confidence",
+                    f"{health_conf:.2f}%"
+                )
 
-                if det_conf < CONFIDENCE_THRESHOLD:
+                show_probabilities(
+                    health_classes,
+                    health_probs
+                )
+
+                if health_conf < CONFIDENCE_THRESHOLD:
+
+                    destination = "unknown_uncertain"
+
                     st.warning(
-                        "Uncertain detection. Manual review required."
+                        "Uncertain health result. Expert review required."
                     )
 
-                elif det_class == "not_silkworm":
-                    save_image(
-                        image_bytes,
-                        uploaded.name,
-                        FOLDERS["not_silkworm"]
-                    )
-                    st.error("Not identified as a silkworm.")
-                    st.success("Saved in Not_A_Silkworm.")
+                elif health_class.lower() == "healthy":
 
-                elif det_class == "silkworm":
+                    destination = "healthy"
 
-                    st.success("Silkworm detected.")
+                    st.success("Prediction: HEALTHY")
 
-                    # STAGE 2: HEALTH SCREENING
-                    st.write("### Stage 2 — Health Screening")
+                elif health_class.lower() == "unhealthy_non_fungal":
 
-                    health_class, health_conf, health_probs = predict(
+                    st.warning("Unhealthy result detected.")
+
+                    # MODEL 3: DISEASE CLASSIFICATION
+
+                    st.write("### Model 3 — Disease Classification")
+
+                    disease_class, disease_conf, disease_probs = predict(
                         image,
-                        health,
-                        health_classes,
-                        health_size
+                        disease,
+                        disease_classes,
+                        disease_size
                     )
 
                     st.metric(
-                        "Health screening confidence",
-                        f"{health_conf:.2f}%"
+                        "Disease classification confidence",
+                        f"{disease_conf:.2f}%"
                     )
 
-                    show_probabilities(health_classes, health_probs)
+                    show_probabilities(
+                        disease_classes,
+                        disease_probs
+                    )
 
-                    if health_conf < CONFIDENCE_THRESHOLD:
+                    normalized_class = disease_class.lower()
+
+                    if disease_conf < CONFIDENCE_THRESHOLD:
+
+                        destination = "unknown_uncertain"
+
                         st.warning(
-                            "Uncertain health result. Manual review required."
+                            "Low-confidence disease result. "
+                            "Manual verification required."
                         )
 
-                    elif health_class == "healthy":
-                        save_image(
-                            image_bytes,
-                            uploaded.name,
-                            FOLDERS["healthy"]
-                        )
-                        st.success("Prediction: HEALTHY")
-                        st.success("Saved in Healthy.")
+                    elif normalized_class in [
+                        "grasserie",
+                        "pebrine",
+                        "flacherie"
+                    ]:
 
-                    elif health_class == "unhealthy_non_fungal":
-
-                        st.warning("Unhealthy result detected.")
-
-                        # STAGE 3: DISEASE CLASSIFICATION
-                        st.write("### Stage 3 — Disease Classification")
-
-                        disease_class, disease_conf, disease_probs = predict(
-                            image,
-                            disease,
-                            disease_classes,
-                            disease_size
-                        )
-
-                        st.metric(
-                            "Disease classification confidence",
-                            f"{disease_conf:.2f}%"
-                        )
-
-                        show_probabilities(
-                            disease_classes,
-                            disease_probs
-                        )
-
-                        if disease_conf < CONFIDENCE_THRESHOLD:
-                            destination = "unknown_uncertain"
-                            st.warning(
-                                "Low-confidence disease result. "
-                                "Classified as Unknown / Uncertain."
-                            )
-
-                        else:
-                            normalized_class = disease_class.lower()
-
-                            if normalized_class in [
-                                "grasserie", "pebrine", "flacherie"
-                            ]:
-                                destination = normalized_class
-                                st.success(
-                                    f"Predicted category: {disease_class.title()}"
-                                )
-                            else:
-                                destination = "unknown_uncertain"
-                                st.warning(
-                                    "Unrecognized disease class. "
-                                    "Manual review required."
-                                )
-
-                        save_image(
-                            image_bytes,
-                            uploaded.name,
-                            FOLDERS[destination]
-                        )
+                        destination = normalized_class
 
                         st.success(
-                            f"Image saved in {FOLDERS[destination].name}."
+                            f"Predicted disease: {disease_class.title()}"
                         )
 
                     else:
-                        save_image(
-                            image_bytes,
-                            uploaded.name,
-                            FOLDERS["unknown_uncertain"]
-                        )
+
+                        destination = "unknown_uncertain"
+
                         st.warning(
-                            "Unknown health class. Saved for manual review."
+                            "Unrecognized disease class. "
+                            "Manual review required."
                         )
 
                 else:
+
+                    destination = "unknown_uncertain"
+
                     st.warning(
-                        "Unknown detector class. Manual review required."
+                        "Unknown health class. Manual review required."
                     )
 
+                # SAVE RESULT
+
+                saved_path = save_image(
+                    image_bytes,
+                    uploaded.name,
+                    FOLDERS[destination]
+                )
+
+                st.success(
+                    f"Image saved in {FOLDERS[destination].name}."
+                )
+
         except Exception as error:
+
             st.error(f"An error occurred: {error}")
 
 
@@ -324,13 +323,17 @@ st.divider()
 st.subheader("Output Folder Counts")
 
 for folder in FOLDERS.values():
-    count = sum(1 for p in folder.iterdir() if p.is_file())
+
+    count = sum(
+        1 for p in folder.iterdir() if p.is_file()
+    )
+
     st.write(f"**{folder.name}:** {count} images")
 
 
 st.caption(
     "Silkworm AI is an experimental educational prototype, "
-    "not a veterinary diagnostic system. Disease classification "
-    "is limited to the three categories used during Model 3 training. "
-    "Expert verification is required."
+    "not a veterinary diagnostic system. It is intended exclusively "
+    "for silkworm images. Disease predictions are limited to "
+    "Flacherie, Pebrine and Grasserie. Expert verification is required."
 )
