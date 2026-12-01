@@ -3,3 +3,5 @@ Pillow==13.0.0
 torch==2.15.0
 torchvision==0.29.2
 --extra-index-url https://download.pytorch.org/whl/cpu
+
+streamlit-elements==0.1.0

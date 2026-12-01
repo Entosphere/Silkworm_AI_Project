@@ -7,11 +7,18 @@ from PIL import Image
 from pathlib import Path
 from uuid import uuid4
 
+from design_mode import design_mode, apply_design, load_design
+
 st.set_page_config(
     page_title="Silkworm AI",
     page_icon="🐛",
     layout="centered"
 )
+
+# DESIGN MODE
+design_mode()
+DESIGN = load_design()
+apply_design(DESIGN)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 MODEL_DIR = BASE_DIR / "models"
@@ -133,8 +140,8 @@ def show_probabilities(classes, probabilities):
         st.caption(f"{probability * 100:.2f}%")
 
 
-st.title("🐛 Silkworm AI")
-st.subheader("AI-Based Silkworm Health and Disease Screening")
+st.title(DESIGN["title"])
+st.subheader(DESIGN["subtitle"])
 
 st.info(
     "This application is specifically designed for silkworm images. "
